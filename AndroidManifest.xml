@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.watch.speedcompile"
+    android:versionCode="1"
+    android:versionName="1.0">
+
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <!-- 表冠触感：用 Vibrator 自己控制时长与幅度（系统触感类别的力度由厂商定死，调不轻） -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- 关键：Shizuku 服务端只给声明了该权限的应用投递 binder（服务端 e5.a 里按 requestedPermissions 过滤）。
+         用 Gradle + AAR 时这条由清单合并自动加入，手工 aapt2 打包必须自己写，否则永远是“服务未运行”。 -->
+    <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
+    <!-- 注意：targetSdk 固定为 29，Android 11 的包可见性过滤只对 targetSdk>=30 生效，
+         这样无需 HeyTap 的 com.android.permission.GET_INSTALLED_APPS 也能读全量列表 -->
+
+    <uses-feature android:name="android.hardware.type.watch" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+    <application
+        android:label="极速编译"
+        android:allowBackup="true"
+        android:theme="@android:style/Theme.Material.NoActionBar">
+
+        <uses-library android:name="com.google.android.wearable" android:required="false" />
+        <meta-data android:name="com.google.android.wearable.standalone" android:value="true" />
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="com.watch.speedcompile.shizuku"
+            android:multiprocess="false"
+            android:enabled="true"
+            android:exported="true" />
+    </application>
+</manifest>
+
