@@ -3,7 +3,9 @@
 # 用法：pwsh -File build.ps1
 $ErrorActionPreference = "Stop"
 $proj = $PSScriptRoot
-$t = "$env:LOCALAPPDATA\speedcompile-toolchain"
+$t = $env:ANDROID_TOOLCHAIN
+if (-not $t) { $t = "D:\android-toolchain" }
+if (-not (Test-Path "$t\aapt2.exe")) { throw "找不到构建工具链：$t（确认 D:\android-toolchain 存在，或设置环境变量 ANDROID_TOOLCHAIN）" }
 New-Item -ItemType Directory -Force -Path $t | Out-Null
 $ProgressPreference = 'SilentlyContinue'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -60,7 +62,7 @@ if ($LASTEXITCODE -ne 0) { throw "D8 失败" }
 
 # 4. 打包
 if (Test-Path unsigned.apk) { Remove-Item unsigned.apk -Force }
-& "$t\aapt2.exe" link -o unsigned.apk -I "$t\android.jar" --manifest AndroidManifest.xml --min-sdk-version 26 --target-sdk-version 29 --version-code 1 --version-name 1.0
+& "$t\aapt2.exe" link -o unsigned.apk -I "$t\android.jar" --manifest AndroidManifest.xml --min-sdk-version 26 --target-sdk-version 29 --version-code 1 --version-name 1.1
 if ($LASTEXITCODE -ne 0) { throw "aapt2 失败" }
 $z=[System.IO.Compression.ZipFile]::Open("$proj\unsigned.apk",'Update')
 [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($z,"$proj\dexout\classes.dex","classes.dex") | Out-Null
@@ -69,5 +71,5 @@ $z.Dispose()
 # 5. 对齐 + 签名（debug key，自用足够；上架需换正式 key）
 if (Test-Path dist) { Remove-Item dist -Recurse -Force }
 java -jar "$t\signer.jar" -a unsigned.apk --allowResign -o dist
-Copy-Item "$proj\dist\unsigned-aligned-debugSigned.apk" "$proj\SpeedCompile-v1.0.apk" -Force
-Write-Host "完成：$proj\SpeedCompile-v1.0.apk"
+Copy-Item "$proj\dist\unsigned-aligned-debugSigned.apk" "$proj\SpeedCompile-v1.1.apk" -Force
+Write-Host "完成：$proj\SpeedCompile-v1.1.apk"

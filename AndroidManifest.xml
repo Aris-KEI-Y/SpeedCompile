@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.watch.speedcompile"
     android:versionCode="1"
-    android:versionName="1.0">
+    android:versionName="1.1">
 
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
     <!-- 表冠触感：用 Vibrator 自己控制时长与幅度（系统触感类别的力度由厂商定死，调不轻） -->
