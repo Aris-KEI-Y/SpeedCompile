@@ -107,7 +107,7 @@ for (String pkg : packagesForUid(uid)) {
     pwsh -NoProfile -File build.ps1
 
 产物：`SpeedCompile-v1.0.apk`（debug 签名，自用足够）。
-工具链缓存在 `%LOCALAPPDATA%\speedcompile-toolchain`。
+工具链在 `D:\android-toolchain`（2026-12-12 从 `%LOCALAPPDATA%\speedcompile-toolchain` 迁出），并已写入用户环境变量 `ANDROID_TOOLCHAIN`；脚本优先读这个变量，读不到就用 `D:\android-toolchain`。换新项目时复制这段路径即可，不必再下载。
 
 注意：D8 必须用 8.5+（脚本已用 r8-8.5.35）；8.2 处理 JDK21+ 编译产物会 NPE。
 
@@ -241,3 +241,37 @@ for (String pkg : packagesForUid(uid)) {
 - 注意：系统应用的 `lastUpdateTime` 常是 1970（出厂镜像时间），按"最近"排序时会沉到最底，属正常现象。
 
 实测：顶部依次为 `OtterLife 12-09`（12-09 12:51）、`Wraive+ 12-09`（12-09 01:29）、`WearQQ 12-08`（12-08 22:49），与 `dumpsys package` 里的 lastUpdateTime 完全对应。
+
+---
+
+# 1.2（Jetpack Compose 重写）
+
+上面 v1.0~v2.3 是旧 Java 实现（已移到 `legacy/`）的开发迭代记录；从 `versionName=1.2 / versionCode=2` 起，界面与业务整体换成 Kotlin + Jetpack Compose，功能与旧版一一对应。
+
+## 界面
+- 不再有 ListView / RoundLinearLayout，改为 Compose 自绘：`Box + Canvas + BasicText`，色彩令牌 `Wc`、形状令牌 `Ws` 手写 Material 3 Expressive 规格（按下 0.955 缩放、选中描边、自绘勾选圆圈、1.3 倍行高）。
+- **圆屏适配**：`WatchColumn` 按每个子项覆盖的竖向区间求离圆心最远距离 d，再用弦半宽 `sqrt(r²-d²)` 收窄宽度并居中，彻底消除四角被圆弧切掉的问题；列表用上一帧实测高度收敛，第二帧起稳定。
+- **日志改为左滑页**：主页面只留应用列表，左滑进日志页、右滑回列表（`translationX` + 弹簧 380/0.8）；开始编译自动滑到日志页。
+- 执行/停止按钮改为纯图标 tonal 胶囊（40×34dp），执行态是播放三角、运行态是停止方块。
+
+## 表冠
+- 步长 `CROWN_STEP_DP` 9f → **6f**；惯性上限 `abs(step)*6` → **4.5**；衰减 `0.88` → **0.85**（单格更慢、松手停得更早）。
+- 表冠按当前页路由：日志页滚日志、主页面滚列表；触感只在列表页响。
+
+## 构建（无 Gradle）
+```powershell
+pwsh -NoProfile -File build-compose-r8.ps1
+```
+aapt2 → javac → kotlinc(+ Compose 编译器插件) → jar → **R8（收缩+优化+混淆）** → 注入 dex 与服务描述文件 → uber-apk-signer。产物 `SpeedCompile-compose-r8.apk`，改名即 `成品\SpeedCompile-v1.2.apk`。
+
+体积：未收缩 4.46 MB → 收缩后 **1.33 MB**（dex 12.07 MB → 2.77 MB）。
+
+## 这一版踩的坑
+1. **`Dispatchers.Main` 崩溃**（`Module with the Main dispatcher is missing`）：协程靠 `META-INF/services/kotlinx.coroutines.internal.MainDispatcherFactory` 反射加载，手工链只搬 dex 不合并 jar 资源，脚本已补上 services 文件的打包。
+2. **弹窗关闭闪退**（`NoClassDefFoundError: androidx.core.view.ViewKt`）：`ViewKt` 全是 inline 扩展，被内联后 R8 判定无用而删除，但 `AndroidComposeView` 在 View 分离时仍会调用它。已补 `androidx.core:core-ktx:1.12.0` 依赖，并在 `r8-keep.pro` 里 keep `androidx.core.view/**`。
+3. 混淆后的崩溃栈用 `成品\mapping-v1.2.txt` 配合 retrace 还原。
+
+## 注意
+- 每次重装 APK，ART 编译状态会掉回 `speed-profile`，需要重新执行：
+  `adb shell cmd package compile -m speed -f com.watch.speedcompile`
+- 应用自身被 `loadApps()` 主动排除（避免自我编译导致进程被冻结），所以列表里看不到「极速编译」自己。
