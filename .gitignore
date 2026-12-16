@@ -1,0 +1,15 @@
+# 构建输出
+build/
+*.log
+app/build/
+
+# IDE / 系统
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# 临时文件
+*.tmp
+*.bak
